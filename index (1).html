@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; img-src 'self' blob: data:;" />
+  <title>MetaVault</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="avatar-icon" aria-hidden="true">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+            <circle cx="12" cy="13" r="3.5"/>
+          </svg>
+        </div>
+        <h1>MetaVault</h1>
+      </div>
+
+      <button id="themeToggle" type="button" class="icon-btn" aria-label="Toggle theme">
+        <svg class="sun-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+        </svg>
+        <svg class="moon-icon" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast">Done</div>
+
+  <main>
+    <section id="homeSection" class="stack">
+      <div id="dropzone" class="dropzone glass">
+        <input id="fileInput" type="file" accept="image/jpeg,.jpg,.jpeg" class="hidden" />
+        <div class="dropzone-icon">
+          <svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <h2>Open a JPEG Photo</h2>
+        <p>See every photo detail in one clean list. Tap any pencil icon to edit or remove safely.</p>
+        <div class="btn-row">
+          <button id="browseBtn" type="button" class="btn btn-primary">Choose Photo</button>
+          <button id="sampleBtn" type="button" class="btn btn-glass">Try Sample</button>
+        </div>
+      </div>
+
+      <div class="pill-grid">
+        <div class="pill-card glass">
+          <h3>Single Clean List</h3>
+          <p>All camera, date, author, and GPS details together in one order.</p>
+        </div>
+        <div class="pill-card glass">
+          <h3>Pencil Edit &amp; Revert</h3>
+          <p>Always see the previous value with one-tap revert on every item.</p>
+        </div>
+        <div class="pill-card glass">
+          <h3>Lossless Saves</h3>
+          <p>Your original photo stays untouched; saves a fresh clean copy.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="editorSection" class="stack hidden">
+      <div class="preview-card glass">
+        <div class="preview-thumb">
+          <img id="previewImg" src="" alt="Preview" />
+        </div>
+        <div class="preview-meta">
+          <h2 id="fileName">photo.jpg</h2>
+          <p id="fileMeta" class="mono">—</p>
+          <div class="chip-row">
+            <span id="exifChip" class="chip">EXIF</span>
+            <span id="gpsChip" class="chip">GPS</span>
+          </div>
+        </div>
+        <button id="changeBtn" type="button" class="btn btn-glass btn-sm">Change</button>
+      </div>
+
+      <div class="quick-bar">
+        <button id="stripGpsBtn" type="button" class="btn btn-danger btn-sm">Remove GPS</button>
+        <button id="stripAllBtn" type="button" class="btn btn-danger btn-sm">Clear All Metadata</button>
+        <button id="resetAllBtn" type="button" class="btn btn-glass btn-sm">Revert All</button>
+      </div>
+
+      <div class="meta-container glass">
+        <div class="meta-header">
+          <h3>All Photo Metadata</h3>
+          <span id="countLabel">11 fields</span>
+        </div>
+        <div id="metaList"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="bottomBar" class="hidden">
+    <div class="footer-inner">
+      <div>
+        <div id="footerStatus" class="footer-status">No changes yet</div>
+        <div class="footer-sub">Saves a new clean copy</div>
+      </div>
+      <button id="downloadBtn" type="button" class="btn btn-primary btn-sm save-btn">
+        Save Clean Photo
+      </button>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
