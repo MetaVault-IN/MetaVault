@@ -1,1 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MetaVault — Offline Photo Metadata Editor</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273549;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding-bottom: 100px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand h1 { font-size: 1.1rem; font-weight: 700; }
+    .brand p { font-size: 0.72rem; color: var(--muted); }
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .container { max-width: 680px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .upload-zone p { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+    .upload-zone .hint { font-size: 0.78rem; margin-top: 4px; color: #64748b; }
+    input[type="file"] { display: none; }
+    .preview-row { display: flex; gap: 14px; align-items: center; }
+    .preview-img {
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .file-info { min-width: 0; flex: 1; }
+    .file-name { font-weight: 600; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-meta { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .lossless-note { font-size: 0.75rem; color: #34d399; margin-top: 4px; }
+    .actions-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--surface-2);
+    }
+    button:active { transform: scale(0.98); }
+    button.primary { background: var(--accent); color: #022c22; border-color: var(--accent); }
+    button.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.1); }
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #34d399;
+      margin-bottom: 12px;
+    }
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 600; color: #cbd5e1; margin-bottom: 5px; }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+    .field input:focus { outline: none; border-color: var(--accent); }
+    .field input.changed { border-color: var(--warning); }
+    .prev-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .prev-val { word-break: break-word; }
+    .prev-val strong { color: #cbd5e1; font-weight: 600; }
+    .changed-tag { color: var(--warning); font-weight: 700; margin-right: 6px; }
+    .revert-btn {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      background: transparent;
+      border: 1px solid var(--warning);
+      color: var(--warning);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .sticky-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      z-index: 20;
+    }
+    .sticky-footer .inner { max-width: 680px; margin: 0 auto; display: flex; gap: 10px; }
+    .sticky-footer button { flex: 1; padding: 12px; font-size: 0.95rem; }
+    .toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      z-index: 50;
+      display: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>MetaVault</h1>
+      <p>Open Source • 501(c)(3) Nonprofit</p>
+    </div>
+    <span class="badge">100% Offline • Lossless</span>
+  </header>
+  <div id="toast" class="toast"></div>
+  <main class="container">
+    <section class="card" id="uploadCard">
+      <div class="upload-zone" id="dropZone">
+        <strong>Tap to Select JPEG Photo</strong>
+        <p>Edit or remove EXIF &amp; GPS metadata directly on your device</p>
+        <p class="hint">Zero uploads • Zero compression • Zero watermarks</p>
+      </div>
+      <input type="file" id="fileInput" accept="image/jpeg,image/jpg" />
+    </section>
 
+    <section class="card hidden" id="fileCard">
+      <div class="preview-row">
+        <img id="previewImg" class="preview-img" alt="Selected photo preview" />
+        <div class="file-info">
+          <div id="fileName" class="file-name"></div>
+          <div id="fileMeta" class="file-meta"></div>
+          <div class="lossless-note">Original pixels untouched • No watermark added</div>
+        </div>
+      </div>
+      <div class="actions-grid" style="margin-top: 14px;">
+        <button id="changePhotoBtn" type="button">Change Photo</button>
+        <button id="revertAllBtn" type="button">Revert All Changes</button>
+        <button id="stripGpsBtn" type="button" class="danger">Strip GPS Only</button>
+        <button id="stripAllBtn" type="button" class="danger">Strip All Metadata</button>
+      </div>
+    </section>
+
+    <div id="editorSections" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
+      <section class="card">
+        <div class="section-title">Camera &amp; Image Details</div>
+        <div class="field" data-key="Make">
+          <label for="f_Make">Camera Make</label>
+          <input id="f_Make" type="text" placeholder="e.g. Canon, Apple, Sony" />
+          <div class="prev-row" id="p_Make"></div>
+        </div>
+        <div class="field" data-key="Model">
+          <label for="f_Model">Camera Model</label>
+          <input id="f_Model" type="text" placeholder="e.g. Pixel 9, EOS R6" />
+          <div class="prev-row" id="p_Model"></div>
+        </div>
+        <div class="field" data-key="DateTimeOriginal">
+          <label for="f_DateTimeOriginal">Date Taken (YYYY:MM:DD HH:MM:SS)</label>
+          <input id="f_DateTimeOriginal" type="text" placeholder="2026:12:17 15:20:00" />
+          <div class="prev-row" id="p_DateTimeOriginal"></div>
+        </div>
+        <div class="field" data-key="Software">
+          <label for="f_Software">Software Tag</label>
+          <input id="f_Software" type="text" placeholder="Optional" />
+          <div class="prev-row" id="p_Software"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">Author &amp; Copyright</div>
+        <div class="field" data-key="Artist">
+          <label for="f_Artist">Artist / Photographer</label>
+          <input id="f_Artist" type="text" placeholder="Photographer name" />
+          <div class="prev-row" id="p_Artist"></div>
+        </div>
+        <div class="field" data-key="Copyright">
+          <label for="f_Copyright">Copyright</label>
+          <input id="f_Copyright" type="text" placeholder="e.g. © 2026 Name" />
+          <div class="prev-row" id="p_Copyright"></div>
+        </div>
+        <div class="field" data-key="ImageDescription">
+          <label for="f_ImageDescription">Description / Caption</label>
+          <input id="f_ImageDescription" type="text" placeholder="Photo description" />
+          <div class="prev-row" id="p_ImageDescription"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">GPS Location</div>
+        <div class="grid-2">
+          <div class="field" data-key="GPSLat">
+            <label for="f_GPSLat">Latitude (-90 to 90)</label>
+            <input id="f_GPSLat" type="text" inputmode="decimal" placeholder="e.g. 17.6868" />
+            <div class="prev-row" id="p_GPSLat"></div>
+          </div>
+          <div class="field" data-key="GPSLon">
+            <label for="f_GPSLon">Longitude (-180 to 180)</label>
+            <input id="f_GPSLon" type="text" inputmode="decimal" placeholder="e.g. 83.2185" />
+            <div class="prev-row" id="p_GPSLon"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="sticky-footer hidden" id="footerBar">
+    <div class="inner">
+      <button id="saveBtn" type="button" class="primary">Save Clean Copy (Lossless)</button>
+    </div>
+  </div>
+
+  <script>
+    const FIELDS = ["Make","Model","DateTimeOriginal","Software","Artist","Copyright","ImageDescription","GPSLat","GPSLon"];
+    let originalBytes = null;
+    let originalName = "photo.jpg";
+    let originalMeta = {};
+    let currentObjectUrl = null;
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => { t.style.display = "none"; }, 2600);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / 1048576).toFixed(2) + " MB";
+    }
+
+    function readAscii(view, offset, len) {
+      let out = "";
+      for (let i = 0; i < len && offset + i < view.byteLength; i++) {
+        const c = view.getUint8(offset + i);
+        if (c === 0) break;
+        out += String.fromCharCode(c);
+      }
+      return out.trim();
+    }
+
+    function parseExifFromJpeg(bytes) {
+      const meta = {};
+      FIELDS.forEach((k) => { meta[k] = ""; });
+      if (bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return meta;
+      let pos = 2;
+      while (pos + 4 <= bytes.length) {
+        if (bytes[pos] !== 0xFF) break;
+        const marker = bytes[pos + 1];
+        if (marker === 0xDA || marker === 0xD9) break;
+        const segLen = (bytes[pos + 2] << 8) | bytes[pos + 3];
+        if (segLen < 2 || pos + 2 + segLen > bytes.length) break;
+        if (marker === 0xE1 && segLen >= 16 &&
+            bytes[pos + 4] === 0x45 && bytes[pos + 5] === 0x78 &&
+            bytes[pos + 6] === 0x69 && bytes[pos + 7] === 0x66 &&
+            bytes[pos + 8] === 0x00 && bytes[pos + 9] === 0x00) {
+          const tiffStart = pos + 10;
+          const tiffView = new DataView(bytes.buffer, bytes.byteOffset + tiffStart, segLen - 8);
+          if (tiffView.byteLength < 8) return meta;
+          const byteOrder = tiffView.getUint16(0, false);
+          const le = byteOrder === 0x4949;
+          if (!le && byteOrder !== 0x4D4D) return meta;
+          const firstIfd = tiffView.getUint32(4, le);
+          const readIfd = (ifdOffset) => {
+            if (ifdOffset + 2 > tiffView.byteLength) return {};
+            const count = tiffView.getUint16(ifdOffset, le);
+            const tags = {};
+            for (let i = 0; i < count; i++) {
+              const entry = ifdOffset + 2 + i * 12;
+              if (entry + 12 > tiffView.byteLength) break;
+              const tag = tiffView.getUint16(entry, le);
+              const type = tiffView.getUint16(entry + 2, le);
+              const num = tiffView.getUint32(entry + 4, le);
+              const valOffsetField = entry + 8;
+              if (type === 2) {
+                const dataOffset = num <= 4 ? valOffsetField : tiffView.getUint32(valOffsetField, le);
+                if (dataOffset + num <= tiffView.byteLength) tags[tag] = readAscii(tiffView, dataOffset, num);
+              } else if (type === 4 && num === 1) {
+                tags[tag] = tiffView.getUint32(valOffsetField, le);
+              } else if (type === 5 && num === 3) {
+                const dataOffset = tiffView.getUint32(valOffsetField, le);
+                if (dataOffset + 24 <= tiffView.byteLength) {
+                  const readRat = (o) => {
+                    const n = tiffView.getUint32(o, le);
+                    const d = tiffView.getUint32(o + 4, le);
+                    return d === 0 ? 0 : n / d;
+                  };
+                  tags[tag] = [readRat(dataOffset), readRat(dataOffset + 8), readRat(dataOffset + 16)];
+                }
+              }
+            }
+            return tags;
+          };
+          const ifd0 = readIfd(firstIfd);
+          if (ifd0[0x010E]) meta.ImageDescription = ifd0[0x010E];
+          if (ifd0[0x010F]) meta.Make = ifd0[0x010F];
+          if (ifd0[0x0110]) meta.Model = ifd0[0x0110];
+          if (ifd0[0x0131]) meta.Software = ifd0[0x0131];
+          if (ifd0[0x013B]) meta.Artist = ifd0[0x013B];
+          if (ifd0[0x8298]) meta.Copyright = ifd0[0x8298];
+          if (typeof ifd0[0x8769] === "number") {
+            const exifIfd = readIfd(ifd0[0x8769]);
+            if (exifIfd[0x9003]) meta.DateTimeOriginal = exifIfd[0x9003];
+          }
+          if (typeof ifd0[0x8825] === "number") {
+            const gps = readIfd(ifd0[0x8825]);
+            if (Array.isArray(gps[0x0002])) {
+              let lat = gps[0x0002][0] + gps[0x0002][1] / 60 + gps[0x0002][2] / 3600;
+              if (gps[0x0001] === "S") lat = -lat;
+              meta.GPSLat = lat.toFixed(6);
+            }
+            if (Array.isArray(gps[0x0004])) {
+              let lon = gps[0x0004][0] + gps[0x0004][1] / 60 + gps[0x0004][2] / 3600;
+              if (gps[0x0003] === "W") lon = -lon;
+              meta.GPSLon = lon.toFixed(6);
+            }
+          }
+          return meta;
+        }
+        pos += 2 + segLen;
+      }
+      return meta;
+    }
+
+    function encodeAscii(str) {
+      const out = [];
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        out.push(c < 128 ? c : 63);
+      }
+      out.push(0);
+      return new Uint8Array(out);
+    }
+
+    function decToDmsRationals(dec) {
+      const abs = Math.abs(dec);
+      const deg = Math.floor(abs);
+      const minFloat = (abs - deg) * 60;
+      const min = Math.floor(minFloat);
+      const secNum = Math.round((minFloat - min) * 60 * 10000);
+      return [[deg, 1], [min, 1], [secNum, 10000]];
+    }
+
+    function buildExifSegment(meta) {
+      const ifd0Entries = [], exifEntries = [], gpsEntries = [];
+      const addAscii = (arr, tag, val) => { if (val && val.length > 0) arr.push({ tag, type: 2, data: encodeAscii(val) }); };
+      addAscii(ifd0Entries, 0x010E, meta.ImageDescription);
+      addAscii(ifd0Entries, 0x010F, meta.Make);
+      addAscii(ifd0Entries, 0x0110, meta.Model);
+      addAscii(ifd0Entries, 0x0131, meta.Software);
+      addAscii(ifd0Entries, 0x013B, meta.Artist);
+      addAscii(ifd0Entries, 0x8298, meta.Copyright);
+      addAscii(exifEntries, 0x9003, meta.DateTimeOriginal);
+
+      const lat = parseFloat(meta.GPSLat), lon = parseFloat(meta.GPSLon);
+      const hasGps = !Number.isNaN(lat) && !Number.isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+      if (hasGps) {
+        gpsEntries.push({ tag: 0x0001, type: 2, data: encodeAscii(lat >= 0 ? "N" : "S") });
+        gpsEntries.push({ tag: 0x0002, type: 5, rats: decToDmsRationals(lat) });
+        gpsEntries.push({ tag: 0x0003, type: 2, data: encodeAscii(lon >= 0 ? "E" : "W") });
+        gpsEntries.push({ tag: 0x0004, type: 5, rats: decToDmsRationals(lon) });
+      }
+      if (!ifd0Entries.length && !exifEntries.length && !gpsEntries.length) return null;
+
+      const tiffChunks = [];
+      let cursor = 8;
+      const pushU16 = (buf, off, v) => { buf[off] = v & 0xFF; buf[off + 1] = (v >> 8) & 0xFF; };
+      const pushU32 = (buf, off, v) => {
+        buf[off] = v & 0xFF; buf[off + 1] = (v >> 8) & 0xFF; buf[off + 2] = (v >> 16) & 0xFF; buf[off + 3] = (v >> 24) & 0xFF;
+      };
+
+      const serializeIfd = (entries) => {
+        entries.sort((a, b) => a.tag - b.tag);
+        const startOffset = cursor;
+        const tableSize = 2 + entries.length * 12 + 4;
+        const table = new Uint8Array(tableSize);
+        pushU16(table, 0, entries.length);
+        let dataCursor = startOffset + tableSize;
+        const extraData = [];
+        entries.forEach((e, idx) => {
+          const off = 2 + idx * 12;
+          pushU16(table, off, e.tag);
+          pushU16(table, off + 2, e.type);
+          if (e.type === 2) {
+            pushU32(table, off + 4, e.data.length);
+            if (e.data.length <= 4) { for (let i = 0; i < e.data.length; i++) table[off + 8 + i] = e.data[i]; }
+            else { pushU32(table, off + 8, dataCursor); extraData.push(e.data); dataCursor += e.data.length; }
+          } else if (e.type === 4) {
+            pushU32(table, off + 4, 1); pushU32(table, off + 8, e.value);
+          } else if (e.type === 5) {
+            pushU32(table, off + 4, e.rats.length); pushU32(table, off + 8, dataCursor);
+            const rBuf = new Uint8Array(e.rats.length * 8);
+            e.rats.forEach(([n, d], rIdx) => { pushU32(rBuf, rIdx * 8, n); pushU32(rBuf, rIdx * 8 + 4, d); });
+            extraData.push(rBuf); dataCursor += rBuf.length;
+          }
+        });
+        pushU32(table, 2 + entries.length * 12, 0);
+        tiffChunks.push(table, ...extraData);
+        cursor = dataCursor;
+        return startOffset;
+      };
+
+      const totalIfd0Count = ifd0Entries.length + (exifEntries.length ? 1 : 0) + (gpsEntries.length ? 1 : 0);
+      const ifd0Table = new Uint8Array(2 + totalIfd0Count * 12 + 4);
+      tiffChunks.push(ifd0Table);
+      cursor += ifd0Table.length;
+
+      const ifd0Final = [...ifd0Entries];
+      if (exifEntries.length) ifd0Final.push({ tag: 0x8769, type: 4, value: serializeIfd(exifEntries) });
+      if (gpsEntries.length) ifd0Final.push({ tag: 0x8825, type: 4, value: serializeIfd(gpsEntries) });
+
+      const ifd0Data = [];
+      ifd0Final.sort((a, b) => a.tag - b.tag);
+      pushU16(ifd0Table, 0, ifd0Final.length);
+      ifd0Final.forEach((e, idx) => {
+        const off = 2 + idx * 12;
+        pushU16(ifd0Table, off, e.tag);
+        pushU16(ifd0Table, off + 2, e.type);
+        if (e.type === 2) {
+          pushU32(ifd0Table, off + 4, e.data.length);
+          if (e.data.length <= 4) { for (let i = 0; i < e.data.length; i++) ifd0Table[off + 8 + i] = e.data[i]; }
+          else { pushU32(ifd0Table, off + 8, cursor); ifd0Data.push(e.data); cursor += e.data.length; }
+        } else if (e.type === 4) {
+          pushU32(ifd0Table, off + 4, 1); pushU32(ifd0Tab
+                                                          pushU32(ifd0Table, off + 4, 1); pushU32(ifd0Table, off + 8, e.value);
+        }
+      });
+      pushU32(ifd0Table, 2 + ifd0Final.length * 12, 0);
+
+      const tiff = new Uint8Array(cursor);
+      tiff[0] = 0x49; tiff[1] = 0x49; tiff[2] = 0x2A; tiff[3] = 0x00;
+      pushU32(tiff, 4, 8);
+      let wp = 8;
+      tiffChunks.forEach((c) => { tiff.set(c, wp); wp += c.length; });
+      ifd0Data.forEach((d) => { tiff.set(d, wp); wp += d.length; });
+
+      const app1Len = 2 + 6 + tiff.length;
+      const seg = new Uint8Array(2 + app1Len);
+      seg[0] = 0xFF; seg[1] = 0xE1;
+      seg[2] = (app1Len >> 8) & 0xFF; seg[3] = app1Len & 0xFF;
+      seg[4] = 0x45; seg[5] = 0x78; seg[6] = 0x69; seg[7] = 0x66; seg[8] = 0x00; seg[9] = 0x00;
+      seg.set(tiff, 10);
+      return seg;
+    }
+
+    function writeExifLossless(jpegBytes, newExifSeg) {
+      const parts = [new Uint8Array([0xFF, 0xD8])];
+      if (newExifSeg) parts.push(newExifSeg);
+      let pos = 2;
+      while (pos + 4 <= jpegBytes.length) {
+        if (jpegBytes[pos] !== 0xFF) { parts.push(jpegBytes.subarray(pos)); break; }
+        const marker = jpegBytes[pos + 1];
+        if (marker === 0xDA) { parts.push(jpegBytes.subarray(pos)); break; }
+        const segLen = (jpegBytes[pos + 2] << 8) | jpegBytes[pos + 3];
+        if (segLen < 2 || pos + 2 + segLen > jpegBytes.length) { parts.push(jpegBytes.subarray(pos)); break; }
+        const isOldExif = marker === 0xE1 && segLen >= 8 &&
+          jpegBytes[pos + 4] === 0x45 && jpegBytes[pos + 5] === 0x78 &&
+          jpegBytes[pos + 6] === 0x69 && jpegBytes[pos + 7] === 0x66 &&
+          jpegBytes[pos + 8] === 0x00 && jpegBytes[pos + 9] === 0x00;
+        if (!isOldExif) parts.push(jpegBytes.subarray(pos, pos + 2 + segLen));
+        pos += 2 + segLen;
+      }
+      const total = parts.reduce((s, p) => s + p.length, 0);
+      const out = new Uint8Array(total);
+      let off = 0;
+      parts.forEach((p) => { out.set(p, off); off += p.length; });
+      return out;
+    }
+
+    function esc(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function updateDiffUI(key) {
+      const input = $("f_" + key);
+      const prevEl = $("p_" + key);
+      const prevVal = originalMeta[key] || "";
+      const changed = input.value !== prevVal;
+      input.classList.toggle("changed", changed);
+      const displayPrev = prevVal ? esc(prevVal) : "<em>(Empty)</em>";
+      prevEl.innerHTML = changed
+        ? `<span class="prev-val"><span class="changed-tag">Changed</span>Previous: <strong>${displayPrev}</strong></span><button type="button" class="revert-btn" data-revert="${key}">Revert</button>`
+        : `<span class="prev-val">Previous: <strong>${displayPrev}</strong></span>`;
+    }
+
+    function loadFile(file) {
+      if (!file) return;
+      if (!/\.jpe?g$/i.test(file.name) && file.type !== "image/jpeg") {
+        showToast("Please select a JPEG (.jpg / .jpeg) photo.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        originalBytes = new Uint8Array(reader.result);
+        originalName = file.name;
+        originalMeta = parseExifFromJpeg(originalBytes);
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(file);
+        $("previewImg").src = currentObjectUrl;
+        $("fileName").textContent = originalName;
+        $("fileMeta").textContent = formatBytes(originalBytes.length) + " • JPEG";
+        FIELDS.forEach((k) => { $("f_" + k).value = originalMeta[k] || ""; updateDiffUI(k); });
+        $("uploadCard").classList.add("hidden");
+        $("fileCard").classList.remove("hidden");
+        $("editorSections").classList.remove("hidden");
+        $("footerBar").classList.remove("hidden");
+        showToast("Photo loaded. Showing original metadata.");
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    $("dropZone").addEventListener("click", () => $("fileInput").click());
+    $("changePhotoBtn").addEventListener("click", () => $("fileInput").click());
+    $("fileInput").addEventListener("change", (e) => loadFile(e.target.files[0]));
+    FIELDS.forEach((k) => { $("f_" + k).addEventListener("input", () => updateDiffUI(k)); });
+    $("editorSections").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-revert]");
+      if (!btn) return;
+      const key = btn.getAttribute("data-revert");
+      $("f_" + key).value = originalMeta[key] || "";
+      updateDiffUI(key);
+    });
+    $("revertAllBtn").addEventListener("click", () => {
+      FIELDS.forEach((k) => { $("f_" + k).value = originalMeta[k] || ""; updateDiffUI(k); });
+      showToast("Reverted all fields to original metadata.");
+    });
+    $("stripGpsBtn").addEventListener("click", () => {
+      $("f_GPSLat").value = ""; $("f_GPSLon").value = "";
+      updateDiffUI("GPSLat"); updateDiffUI("GPSLon");
+      showToast("GPS coordinates cleared. Tap Save to apply.");
+    });
+    $("stripAllBtn").addEventListener("click", () => {
+      FIELDS.forEach((k) => { $("f_" + k).value = ""; updateDiffUI(k); });
+      showToast("All metadata cleared. Tap Save to apply.");
+    });
+    $("saveBtn").addEventListener("click", () => {
+      if (!originalBytes) return;
+      const meta = {};
+      FIELDS.forEach((k) => { meta[k] = $("f_" + k).value.trim(); });
+      const outputBytes = writeExifLossless(originalBytes, buildExifSegment(meta));
+      const blob = new Blob([outputBytes], { type: "image/jpeg" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const dot = originalName.lastIndexOf(".");
+      a.download = (dot > 0 ? originalName.slice(0, dot) : originalName) + "_edited.jpg";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("Saved lossless copy — zero compression, zero watermark.");
+    });
+  </script>
+</body>
+</html>
