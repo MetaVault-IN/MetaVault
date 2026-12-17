@@ -2,41 +2,60 @@ name: Build Offline APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: '24'
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
-          java-version: 21
+          distribution: 'temurin'
+          java-version: '21'
 
-      - name: Setup Capacitor & Android
+      - name: Install dependencies
+        run: npm install
+
+      - name: Add Android platform
         run: |
-          mkdir -p www
-          if [ -f index.html ]; then cp index.html www/index.html; fi
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init MetaVault org.metavault.app --web-dir www
-          npx cap add android
-          sed -i '/android.permission.INTERNET/d' android/app/src/main/AndroidManifest.xml
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Ensure INTERNET permission is removed
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i '/android.permission.INTERNET/d' "$MANIFEST"
+          if ! grep -q 'xmlns:tools=' "$MANIFEST"; then
+            sed -i 's|<manifest |<manifest xmlns:tools="http://schemas.android.com/tools" |' "$MANIFEST"
+          fi
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />\n    <application|' "$MANIFEST"
+
+      - name: Block screenshots and screen recording (FLAG_SECURE)
+        run: |
+          MAIN=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          if [ -n "$MAIN" ] && ! grep -q "FLAG_SECURE" "$MAIN"; then
+            sed -i 's|package |import android.os.Bundle;\nimport android.view.WindowManager;\npackage |' "$MAIN"
+            sed -i 's|public class MainActivity extends BridgeActivity {|public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);\n    }|' "$MAIN"
+          fi
 
       - name: Build Debug APK
         working-directory: android
         run: ./gradlew assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v5
         with:
           name: MetaVault-Offline-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
