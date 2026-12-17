@@ -46,7 +46,7 @@ jobs:
         run: |
           MAIN=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
           if [ -n "$MAIN" ] && ! grep -q "FLAG_SECURE" "$MAIN"; then
-            sed -i 's|package |import android.os.Bundle;\nimport android.view.WindowManager;\npackage |' "$MAIN"
+            sed -i 's|package org.metavault.app;|package org.metavault.app;\nimport android.os.Bundle;\nimport android.view.WindowManager;|' "$MAIN"
             sed -i 's|public class MainActivity extends BridgeActivity {|public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);\n    }|' "$MAIN"
           fi
 
