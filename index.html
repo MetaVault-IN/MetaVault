@@ -492,6 +492,11 @@
         } else if (e.type === 4) {
           pushU32(ifd0Table, off + 4, 1); pushU32(ifd0Tab
                                                           pushU32(ifd0Table, off + 4, 1); pushU32(ifd0Table, off + 8, e.value);
+                  } else if (e.type === 4) {
+          pushU32(ifd0Table, off + 4, 1); pushU32(ifd0Tab
+                                                          pushU32(ifd0Table, off + 4, 1); pushU32(ifd0Table, off + 8, e.value);
+                                                                                                  }
+        
         }
       });
       pushU32(ifd0Table, 2 + ifd0Final.length * 12, 0);
